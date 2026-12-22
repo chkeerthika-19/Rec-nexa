@@ -85,9 +85,8 @@ def load_bot():
     for faq in faqs:
         for question in faq["questions"]:
             cleaned = clean(question)
-
-           if cleaned:
-               corups.append(cleaned)
+            if cleaned:
+                corups.append(cleaned)
                owners.append(faq)
 
     if not corpus or not any(corpus):
