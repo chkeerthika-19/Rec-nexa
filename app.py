@@ -4,8 +4,7 @@ import re
 from pathlib import Path
 
 import streamlit as st
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from difflib import sequencematcher
 
 # ---------------- CONFIGURATION ----------------
 
@@ -66,7 +65,7 @@ def clean(text):
 
 # ---------------- LOAD FAQ DATA ----------------
 
-@st.cache_resource
+@st.cache_data
 def load_bot():
     faq_file = BASE / "faqs.json"
 
@@ -80,20 +79,20 @@ def load_bot():
     if not faqs:
         raise ValueError("faqs.json contains no FAQs.")
 
-    corpus = [
-        clean(question)
-        for faq in faqs
-        for question in faq["questions"]
-    ]
+    corpus = []
+    owners = []
 
-    owners = [
-        faq
-        for faq in faqs
-        for _ in faq["questions"]
-    ]
+    for faq in faqs:
+        for question in faq["questions"]:
+            cleaned = clean(question)
+
+           if cleaned:
+               corups.append(cleaned)
+               owners.append(faq)
 
     if not corpus or not any(corpus):
         raise ValueError("No valid FAQ questions found.")
+        return owners,corpus
 
     word_vec = TfidfVectorizer(ngram_range=(1, 2))
     char_vec = TfidfVectorizer(
@@ -109,9 +108,10 @@ def load_bot():
 
 # ---------------- CHATBOT ENGINE ----------------
 
-def find_match(message):
+  def find_match(message):
 
     greeting = message.lower().strip(" !.?")
+
     if greeting in {"how are you", "how are u", "how are you doing"}:
         return (
             "I'm doing great! Thank you for asking. 😊 "
@@ -129,32 +129,43 @@ def find_match(message):
             1.0
         )
 
-    owners, word_vec, char_vec, word_matrix, char_matrix = load_bot()
-
+    owners, corpus = load_bot()
     text = clean(message)
 
     if not text:
         return FALLBACK_ANSWER, "Help Desk", 0.0
 
-    word_scores = cosine_similarity(
-        word_vec.transform([text]),
-        word_matrix
-    )[0]
+    best_score = 0.0
+    best_index = -1
 
-    char_scores = cosine_similarity(
-        char_vec.transform([text]),
-        char_matrix
-    )[0]
+    for index, question in enumerate(corpus):
 
-    scores = 0.5 * word_scores + 0.5 * char_scores
+        words1 = set(text.split())
+        words2 = set(question.split())
 
-    best = int(scores.argmax())
-    best_score = float(scores[best])
+        union = words1 | words2
 
-    if best_score >= THRESHOLD:
+        if not union:
+            continue
+
+        overlap = len(words1 & words2) / len(union)
+
+        similarity = SequenceMatcher(
+            None, text, question
+        ).ratio()
+
+        score = 0.65 * overlap + 0.35 * similarity
+
+        if score > best_score:
+            best_score = score
+            best_index = index
+
+    if best_index >= 0 and best_score >= THRESHOLD:
+        faq = owners[best_index]
+
         return (
-            owners[best]["answer"],
-            owners[best]["category"],
+            faq["answer"],
+            faq["category"],
             best_score
         )
 
@@ -164,8 +175,6 @@ def find_match(message):
 def get_answer(message):
     answer, _, _ = find_match(message)
     return answer
-
-
 # ---------------- DESIGN ----------------
 
 def inject_styles():
@@ -198,7 +207,7 @@ def inject_styles():
 
     [data-testid="stSidebar"] {
         background: #f0fdf4;
-        border-right: 1px solid #bbf7d0source .;
+        border-right: 1px solid #bbf7d0;
     }
 
     .rec-brand {
