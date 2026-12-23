@@ -87,7 +87,7 @@ def load_bot():
             cleaned = clean(question)
             if cleaned:
                 corups.append(cleaned)
-               owners.append(faq)
+                owners.append(faq)
 
     if not corpus or not any(corpus):
         raise ValueError("No valid FAQ questions found.")
