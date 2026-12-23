@@ -108,8 +108,7 @@ def load_bot():
 # ---------------- CHATBOT ENGINE ----------------
 
   def find_match(message):
-
-    greeting = message.lower().strip(" !.?")
+      greeting = message.lower().strip(" !.?")
 
     if greeting in {"how are you", "how are u", "how are you doing"}:
         return (
