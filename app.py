@@ -109,8 +109,7 @@ def load_bot():
 
   def find_match(message):
       greeting = message.lower().strip(" !.?")
-
-    if greeting in {"how are you", "how are u", "how are you doing"}:
+      if greeting in {"how are you", "how are u", "how are you doing"}:
         return (
             "I'm doing great! Thank you for asking. 😊 "
             "I'm REC NEXA, your college information assistant. "
