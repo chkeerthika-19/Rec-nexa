@@ -2,9 +2,9 @@
 import json
 import re
 from pathlib import Path
+from difflib import SequenceMatcher
 
 import streamlit as st
-from difflib import sequencematcher
 
 # ---------------- CONFIGURATION ----------------
 
@@ -42,8 +42,12 @@ SYNONYMS = {
 }
 
 GREETINGS = {
-    "hi", "hello", "hey",
-    "good morning", "good afternoon", "good evening"
+    "hi",
+    "hello",
+    "hey",
+    "good morning",
+    "good afternoon",
+    "good evening"
 }
 
 FALLBACK_ANSWER = (
@@ -52,10 +56,13 @@ FALLBACK_ANSWER = (
     "for accurate details. I'm here to help with other college-related questions!"
 )
 
+
 # ---------------- TEXT PROCESSING ----------------
 
 def clean(text):
+
     words = re.findall(r"[a-z0-9]+", text.lower())
+
     return " ".join(
         SYNONYMS.get(word, word)
         for word in words
@@ -67,6 +74,7 @@ def clean(text):
 
 @st.cache_data
 def load_bot():
+
     faq_file = BASE / "faqs.json"
 
     if not faq_file.exists():
@@ -76,40 +84,40 @@ def load_bot():
         faq_file.read_text(encoding="utf-8")
     )
 
-    if not faqs:
-        raise ValueError("faqs.json contains no FAQs.")
+    if not isinstance(faqs, list) or not faqs:
+        raise ValueError("faqs.json contains no valid FAQs.")
 
     corpus = []
     owners = []
 
     for faq in faqs:
+
         for question in faq["questions"]:
+
             cleaned = clean(question)
+
             if cleaned:
-                corups.append(cleaned)
+                corpus.append(cleaned)
                 owners.append(faq)
 
-    if not corpus or not any(corpus):
+    if not corpus:
         raise ValueError("No valid FAQ questions found.")
-        return owners,corpus
 
-    word_vec = TfidfVectorizer(ngram_range=(1, 2))
-    char_vec = TfidfVectorizer(
-        analyzer="char_wb",
-        ngram_range=(3, 4)
-    )
-
-    word_matrix = word_vec.fit_transform(corpus)
-    char_matrix = char_vec.fit_transform(corpus)
-
-    return owners, word_vec, char_vec, word_matrix, char_matrix
+    return owners, corpus
 
 
 # ---------------- CHATBOT ENGINE ----------------
 
-  def find_match(message):
-      greeting = message.lower().strip(" !.?")
-      if greeting in {"how are you", "how are u", "how are you doing"}:
+def find_match(message):
+
+    greeting = message.lower().strip(" !.?")
+
+    if greeting in {
+        "how are you",
+        "how are u",
+        "how are you doing"
+    }:
+
         return (
             "I'm doing great! Thank you for asking. 😊 "
             "I'm REC NEXA, your college information assistant. "
@@ -119,6 +127,7 @@ def load_bot():
         )
 
     if greeting in GREETINGS:
+
         return (
             "Hello! Welcome to REC NEXA. "
             "How can I help you with Raghu Engineering College?",
@@ -127,6 +136,7 @@ def load_bot():
         )
 
     owners, corpus = load_bot()
+
     text = clean(message)
 
     if not text:
@@ -158,6 +168,7 @@ def load_bot():
             best_index = index
 
     if best_index >= 0 and best_score >= THRESHOLD:
+
         faq = owners[best_index]
 
         return (
@@ -170,8 +181,12 @@ def load_bot():
 
 
 def get_answer(message):
+
     answer, _, _ = find_match(message)
+
     return answer
+
+
 # ---------------- DESIGN ----------------
 
 def inject_styles():
@@ -302,7 +317,11 @@ def sidebar():
 
         st.markdown("### Navigation")
 
-        if st.button("🏠 New Conversation", use_container_width=True):
+        if st.button(
+            "🏠 New Conversation",
+            use_container_width=True
+        ):
+
             st.session_state.messages = []
             st.rerun()
 
@@ -318,7 +337,9 @@ def sidebar():
 
         st.markdown("---")
 
-        st.markdown("**Developed for Raghu Engineering College**")
+        st.markdown(
+            "**Developed for Raghu Engineering College**"
+        )
 
 
 # ---------------- MAIN APPLICATION ----------------
@@ -326,6 +347,7 @@ def sidebar():
 def main():
 
     inject_styles()
+
     sidebar()
 
     st.markdown("""
@@ -339,7 +361,7 @@ def main():
     if "messages" not in st.session_state:
         st.session_state.messages = []
 
-    # Starter questions
+    # STARTER QUESTIONS
 
     if not st.session_state.messages:
 
@@ -365,21 +387,25 @@ def main():
                     key=f"starter_{i}",
                     use_container_width=True
                 ):
+
                     st.session_state.pending_question = question
                     st.rerun()
 
-    # Display previous messages
+    # DISPLAY PREVIOUS MESSAGES
 
     for message in st.session_state.messages:
 
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # Handle starter question
+    # HANDLE STARTER QUESTION
 
-    prompt = st.session_state.pop("pending_question", None)
+    prompt = st.session_state.pop(
+        "pending_question",
+        None
+    )
 
-    # Chat input
+    # CHAT INPUT
 
     user_input = st.chat_input(
         "Ask your question about Raghu Engineering College..."
@@ -387,6 +413,8 @@ def main():
 
     if user_input:
         prompt = user_input
+
+    # PROCESS QUESTION
 
     if prompt:
 
@@ -403,8 +431,11 @@ def main():
             with st.spinner("REC NEXA is thinking..."):
 
                 try:
+
                     answer = get_answer(prompt)
+
                 except Exception as error:
+
                     answer = (
                         "Sorry, something went wrong while loading "
                         "college information. Please check your FAQ file. "
@@ -417,6 +448,8 @@ def main():
             "role": "assistant",
             "content": answer
         })
+
+    # FOOTER
 
     st.markdown("""
     <div class="rec-footer">
